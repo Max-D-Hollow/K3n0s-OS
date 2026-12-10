@@ -49,14 +49,6 @@ el disco. Sin dependencias externas: ANSI puro, funciona en cualquier ISO live.
 - ISO aarch64 de Arch (archboot).
 - Conexión a internet durante la instalación.
 
-## Estado
-
-- [x] Recolector de setup (`collect/collect.sh`)
-- [x] Asistente e instalador (`k3n0s`, `lib/`)
-- [x] Kit de instalación (`build/make-kit.sh`), probado con el perfil por defecto
-- [x] Ejecutable único autocontenido (`dist/K3n0sOS-kit-default.run`)
-- [x] Guía paso a paso del destinatario ([`docs/INSTALAR.md`](docs/INSTALAR.md))
-- [ ] Instalación completa de extremo a extremo en una VM limpia
 
 ## Probarlo ya
 
