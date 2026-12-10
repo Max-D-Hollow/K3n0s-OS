@@ -152,12 +152,14 @@ if has_component security; then
 SigLevel = Optional TrustAll
 Server = https://blackarch.org/blackarch/\$repo/os/\$arch
 EOF
-      pacman -Sy --noconfirm >/dev/null 2>&1 || true
-      install_pkgs seguridad-aarch64 $(pkg_list security)
     else
       ui_warn "No pude localizar blackarch-keyring; salto BlackArch."
     fi
   fi
+  pacman -Sy --noconfirm >/dev/null 2>&1 || true
+  # Las herramientas de BlackArch estaban en core/security pero no existían en
+  # ALARM cuando se instaló core; con el repo ya disponible, se reintentan.
+  install_pkgs blackarch $(pkg_list core) $(pkg_list security)
 fi
 
 #################################################################### bootloader
@@ -200,6 +202,9 @@ fi
 HOME_DIR="/home/$USER_"
 if [ -f "$KIT/dotfiles.tar.zst" ]; then
   step "Aplicando dotfiles"
+  if ! command -v zstd >/dev/null 2>&1; then
+    pacman -S --needed --noconfirm zstd >/dev/null 2>&1 || ui_warn "Sin zstd no puedo abrir los dotfiles"
+  fi
   runuser -u "$USER_" -- tar --zstd -xf "$KIT/dotfiles.tar.zst" -C "$HOME_DIR" 2>/dev/null || true
   # Las configs vienen con el home del origen: reescribir al usuario destino
   if [ "$USER_" != "k3n0s" ]; then
