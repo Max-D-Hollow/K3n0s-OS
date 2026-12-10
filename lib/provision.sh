@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+# Aprovisionamiento de K3n0sOS. Se ejecuta DENTRO del sistema destino
+# (arch-chroot durante la instalación, o directo con `k3n0s setup`).
+set -Eeuo pipefail
+
+KIT=""; USER_=""; HOST_="k3n0s"; TZ_="Europe/Madrid"; KEYMAP_="es"
+COMPONENTS="core"; EXISTING=0
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/ui.sh
+source "$SELF_DIR/ui.sh"
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --kit) KIT=$2; shift 2 ;;
+    --user) USER_=$2; shift 2 ;;
+    --host) HOST_=$2; shift 2 ;;
+    --tz) TZ_=$2; shift 2 ;;
+    --keymap) KEYMAP_=$2; shift 2 ;;
+    --components) COMPONENTS=$2; shift 2 ;;
+    --existing) EXISTING=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+[ -n "$KIT" ] || ui_die "Falta --kit"
+[ -d "$KIT" ] || ui_die "Kit inexistente: $KIT"
+[ -n "$USER_" ] || ui_die "Falta --user"
+: "${K3N_PASSWORD:=}"
+
+PKG_DIR=/etc/pacman.d
+TMP_SUDO=/etc/sudoers.d/99-k3n0s-tmp
+log=/var/log/k3n0s-provision.log
+
+cleanup() { rm -f "$TMP_SUDO"; }
+trap cleanup EXIT
+
+has_component() { case " $COMPONENTS " in *" $1 "*) return 0 ;; esac; return 1; }
+
+step() { printf '\n%s== %s%s\n' "$MA" "$*" "$R"; }
+
+pkg_file() { printf '%s/packages-%s.txt' "$KIT" "$1"; }
+pkg_list() { [ -f "$(pkg_file "$1")" ] && grep -vE '^\s*(#|$)' "$(pkg_file "$1")" || true; }
+
+install_pkgs() { # instala ignorando paquetes que ya no existen en los repos
+  local name=$1; shift
+  [ $# -gt 0 ] || return 0
+  local ok=() p
+  for p in "$@"; do
+    pacman -Si "$p" >/dev/null 2>&1 && ok+=("$p")
+  done
+  if [ "${#ok[@]}" -gt 0 ]; then
+    step "Instalando $name (${#ok[@]} paquetes)"
+    pacman -S --needed --noconfirm --disable-download-timeout "${ok[@]}" 2>&1 | tee -a "$log" | tail -3
+  fi
+}
+
+aur_install() { # compila paquetes AUR como el usuario final
+  local p
+  for p in "$@"; do
+    step "AUR: $p"
+    runuser -u "$USER_" -- bash -lc "
+      set -e
+      d=\$(mktemp -d)
+      git clone --depth 1 https://aur.archlinux.org/$p.git \"\$d/$p\"
+      cd \"\$d/$p\"
+      makepkg -si --noconfirm --needed
+      rm -rf \"\$d\"
+    " 2>&1 | tee -a "$log" | tail -3 || ui_warn "AUR $p falló; continúo."
+  done
+}
+
+#################################################################### base
+step "Sistema base"
+hwclock --systohc 2>/dev/null || true
+pacman-key --init >/dev/null 2>&1 || true
+pacman-key --populate archlinuxarm archlinux >/dev/null 2>&1 || pacman-key --populate >/dev/null 2>&1 || true
+
+echo "$HOST_" > /etc/hostname
+cat > /etc/hosts <<EOF
+127.0.0.1 localhost
+::1 localhost
+127.0.1.1 $HOST_
+EOF
+ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime
+
+sed -i "s/^#\?en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen
+sed -i "s/^#\?es_ES.UTF-8/es_ES.UTF-8/" /etc/locale.gen
+locale-gen >/dev/null
+echo "LANG=en_US.UTF-8" > /etc/locale.conf
+echo "KEYMAP=$KEYMAP_" > /etc/vconsole.conf
+
+#################################################################### usuario
+if ! id "$USER_" >/dev/null 2>&1; then
+  step "Creando usuario $USER_"
+  useradd -m -G wheel,video,audio,input,render -s /bin/zsh "$USER_"
+fi
+if [ -n "$K3N_PASSWORD" ]; then
+  printf '%s:%s\n' "$USER_" "$K3N_PASSWORD" | chpasswd
+  printf 'root:%s\n' "$K3N_PASSWORD" | chpasswd
+fi
+echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/10-wheel
+chmod 440 /etc/sudoers.d/10-wheel
+mkdir -p /etc/sudoers.d
+echo "$USER_ ALL=(ALL) NOPASSWD: ALL" > "$TMP_SUDO"
+chmod 440 "$TMP_SUDO"
+
+#################################################################### paquetes
+if has_component core; then install_pkgs core $(pkg_list core); fi
+if has_component dev; then install_pkgs dev $(pkg_list dev); fi
+if has_component audio; then install_pkgs audio $(pkg_list audio); fi
+if has_component terminal; then install_pkgs terminal $(pkg_list terminal); fi
+if has_component desktop; then install_pkgs desktop $(pkg_list desktop); fi
+
+#################################################################### seguridad
+if has_component security; then
+  step "Repositorio BlackArch (aarch64)"
+  if ! grep -q '^\[blackarch\]' /etc/pacman.conf; then
+    BASE="https://blackarch.org/blackarch/blackarch/os/aarch64"
+    KR=$(curl -fsSL "$BASE/" | grep -o 'blackarch-keyring-[^"<]*\.pkg\.tar\.zst' | sort -V | tail -1)
+    if [ -n "$KR" ]; then
+      curl -fsSL -o "/tmp/$KR" "$BASE/$KR" && pacman -U --noconfirm "/tmp/$KR" 2>&1 | tail -2
+      cat >> /etc/pacman.conf <<EOF
+
+[blackarch]
+SigLevel = Optional TrustAll
+Server = https://blackarch.org/blackarch/\$repo/os/\$arch
+EOF
+      pacman -Sy --noconfirm >/dev/null 2>&1 || true
+      install_pkgs seguridad-aarch64 $(pkg_list security)
+    else
+      ui_warn "No pude localizar blackarch-keyring; salto BlackArch."
+    fi
+  fi
+fi
+
+#################################################################### bootloader
+if [ "$EXISTING" = 0 ]; then
+  step "Instalando systemd-boot"
+  bootctl --esp-path=/boot install >/dev/null 2>&1 || true
+  ROOT_UUID=$(findmnt -no UUID /)
+  KERNEL=$(ls /boot/Image* 2>/dev/null | head -1 | xargs -r basename) || KERNEL=""
+  [ -n "$KERNEL" ] || KERNEL="Image"
+  mkdir -p /boot/loader/entries
+  cat > /boot/loader/loader.conf <<EOF
+default k3n0s.conf
+timeout 3
+editor no
+EOF
+  cat > /boot/loader/entries/k3n0s.conf <<EOF
+title   K3n0sOS
+linux   /$KERNEL
+initrd  /initramfs-linux.img
+options root=UUID=$ROOT_UUID rw quiet splash loglevel=3
+EOF
+fi
+mkinitcpio -P >/dev/null 2>&1 || true
+
+#################################################################### servicios
+step "Servicios"
+systemctl enable NetworkManager >/dev/null 2>&1 || true
+systemctl enable systemd-timesyncd >/dev/null 2>&1 || true
+systemctl enable bluetooth >/dev/null 2>&1 || true
+if [ -f "$KIT/services.txt" ]; then
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    [[ "$s" =~ ^# ]] && continue
+    systemctl enable "$s" >/dev/null 2>&1 || ui_warn "No pude habilitar $s"
+  done < "$KIT/services.txt"
+fi
+
+#################################################################### dotfiles
+HOME_DIR="/home/$USER_"
+if [ -f "$KIT/dotfiles.tar.zst" ]; then
+  step "Aplicando dotfiles"
+  runuser -u "$USER_" -- tar --zstd -xf "$KIT/dotfiles.tar.zst" -C "$HOME_DIR" 2>/dev/null || true
+  chown -R "$USER_:$USER_" "$HOME_DIR"
+fi
+
+#################################################################### wallpaper
+if [ -d "$KIT/wallpaper" ]; then
+  WP=$(ls "$KIT/wallpaper"/default.* 2>/dev/null | head -1)
+  if [ -n "$WP" ]; then
+    step "Fondo de pantalla"
+    mkdir -p /usr/share/backgrounds/k3n0s
+    cp -f "$WP" "/usr/share/backgrounds/k3n0s/$(basename "$WP")"
+    SRC=$(sed -n 's/^WALLPAPER_SOURCE=//p' "$KIT/wallpaper/info.txt" 2>/dev/null || true)
+    if [ -n "$SRC" ] && [ "$SRC" != "/root/k3n0s/kit/wallpaper/default"* ]; then
+      REL=${SRC#*/home/*/}
+      if [ "$REL" != "$SRC" ] && [ -n "$REL" ]; then
+        mkdir -p "$HOME_DIR/$(dirname "$REL")"
+        cp -f "$WP" "$HOME_DIR/$REL"
+        chown -R "$USER_:$USER_" "$HOME_DIR/$(dirname "$REL")"
+      fi
+    fi
+  fi
+fi
+
+#################################################################### navegador
+if has_component browser; then
+  step "Zen Browser (aarch64)"
+  if command -v zen-browser >/dev/null 2>&1 || [ -x /opt/zen/zen ]; then
+    ui_ok "ya instalado"
+  else
+    URL=$(curl -fsSL https://api.github.com/repos/zen-browser/desktop/releases/latest \
+      | grep -o 'https://[^"]*zen\.linux-aarch64\.tar\.xz' | head -1 || true)
+    if [ -n "$URL" ]; then
+      mkdir -p /opt/zen
+      curl -fsSL "$URL" -o /tmp/zen.tar.xz && tar -xJf /tmp/zen.tar.xz -C /opt/zen --strip-components=1 \
+        && ln -sf /opt/zen/zen /usr/bin/zen-browser && rm -f /tmp/zen.tar.xz
+      cat > /usr/share/applications/zen-browser.desktop <<EOF
+[Desktop Entry]
+Name=Zen Browser
+Exec=/usr/bin/zen-browser %U
+Icon=zen-browser
+Type=Application
+Categories=Network;WebBrowser;
+EOF
+      ui_ok "Zen instalado en /opt/zen"
+    else
+      ui_warn "No encontré build aarch64 de Zen."
+    fi
+  fi
+fi
+
+#################################################################### extras AUR
+if [ -f "$KIT/aur.txt" ]; then
+  AURS=$(grep -vE '^\s*(#|$)' "$KIT/aur.txt" || true)
+  [ -n "$AURS" ] && aur_install $AURS
+fi
+
+rm -f "$TMP_SUDO"
+step "Listo"
+ui_ok "Sistema aprovisionado. Registro: $log"

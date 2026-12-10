@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+# K3n0sOS — instalador del entorno Arch (aarch64) sobre UTM / Apple Silicon.
+# Uso:  bash k3n0s install      (desde la ISO live)
+#       bash k3n0s setup        (dentro del sistema ya instalado)
+#       bash k3n0s doctor       (diagnóstico)
+set -Eeuo pipefail
+
+K3N_VERSION="0.1.0"
+SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/ui.sh
+source "$SELF_DIR/lib/ui.sh"
+KIT_DIR="${K3N_KIT:-$SELF_DIR/kit}"
+TARGET="${K3N_TARGET:-/mnt}"
+DRY="${K3N_DRY:-0}"
+
+run() {
+  if [ "$DRY" = 1 ]; then
+    printf '   %s[dry]%s %s\n' "$DIM" "$R" "$*"
+  else
+    "$@"
+  fi
+}
+
+# ---------------------------------------------------------------- utilidades
+
+need_kit() {
+  [ -d "$KIT_DIR" ] || ui_die "No encuentro el kit en $KIT_DIR"
+  [ -f "$KIT_DIR/meta.json" ] || ui_warn "Kit sin meta.json: puede estar incompleto."
+}
+
+pkg_list() { # $1 componente -> imprime paquetes, sin comentarios
+  local f="$KIT_DIR/packages-$1.txt"
+  [ -f "$f" ] || return 0
+  grep -vE '^\s*(#|$)' "$f"
+}
+
+list_disks() {
+  lsblk -dpno NAME,SIZE,MODEL 2>/dev/null \
+    | awk '$1 ~ /^\/dev\/(sd|vd|nvme|mmcblk|xvd)/ {print}'
+}
+
+part_suffix() { # $1 disco -> sufijo de partición ("p" o "")
+  case $1 in
+    *nvme*|*mmcblk*) printf 'p' ;;
+    *) printf '' ;;
+  esac
+}
+
+preflight() {
+  [ "$(id -u)" -eq 0 ] || ui_die "Ejecuta como root (en la ISO live ya lo eres)."
+  [ "$(uname -m)" = "aarch64" ] || ui_die "Este instalador es solo aarch64. Detectado: $(uname -m)"
+  [ -d /sys/firmware/efi ] || ui_die "Arranca en modo UEFI."
+  if ! ping -c1 -W3 archlinuxarm.org >/dev/null 2>&1; then
+    ui_warn "Sin red detectada. Conéctate antes de continuar (nmtui / iwctl)."
+    ui_confirm "¿Continuar igualmente?" n || exit 1
+  fi
+}
+
+# ------------------------------------------------------------------- wizard
+
+wizard() {
+  ui_banner
+
+  local disks=() d i
+  while IFS= read -r d; do disks+=("$d"); done < <(list_disks)
+  [ "${#disks[@]}" -gt 0 ] || ui_die "No se detecta ningún disco."
+
+  ui_menu "Disco donde instalar (SE BORRARÁ ENTERO):" "${disks[@]}"
+  DISK=$(printf '%s' "${disks[REPLY]}" | awk '{print $1}')
+
+  printf '%s' "$CLR"
+  ui_say "${RE}BORRARÁS ${DISK}${R} y todo su contenido."
+  ui_confirm "¿Seguro?" n || { ui_warn "Cancelado."; exit 1; }
+
+  local suffix; suffix=$(part_suffix "$DISK")
+  ESP="${DISK}${suffix}1"
+  ROOT="${DISK}${suffix}2"
+
+  printf '%s' "$CLR"
+  ui_ask "Nombre de usuario" "k3nos"; USERNAME=$REPLY
+  [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || ui_die "Usuario no válido: $USERNAME"
+
+  printf '%s' "$CLR"
+  local p1 p2
+  while :; do
+    ui_secret "Contraseña para $USERNAME"
+    p1=$REPLY
+    ui_secret "Repite la contraseña"
+    p2=$REPLY
+    [ -n "$p1" ] && [ "$p1" = "$p2" ] && break
+    ui_err "No coinciden o está vacía. Otra vez."
+  done
+  PASSWORD=$p1
+
+  printf '%s' "$CLR"
+  ui_ask "Nombre del equipo (hostname)" "k3n0s"; HOSTNAME_=$REPLY
+
+  printf '%s' "$CLR"
+  ui_ask "Zona horaria" "Europe/Madrid"; TIMEZONE=$REPLY
+
+  printf '%s' "$CLR"
+  ui_ask "Distribución de teclado" "es"; KEYMAP=$REPLY
+
+  local comps=() c
+  for c in core desktop terminal browser dev security audio; do
+    [ -f "$KIT_DIR/packages-$c.txt" ] && comps+=("$c")
+  done
+  [ "${#comps[@]}" -gt 0 ] || comps=(core)
+  ui_checklist "Componentes a instalar:" "${comps[@]}"
+  COMPONENTS=()
+  for i in "${!comps[@]}"; do
+    [ "${CHECKED[i]}" = 1 ] && COMPONENTS+=("${comps[i]}")
+  done
+
+  printf '%s' "$CLR"
+  ui_say "${B}Resumen${R}"
+  ui_hr
+  ui_say "  Disco      : $DISK  (ESP $ESP · raíz $ROOT, ext4)"
+  ui_say "  Usuario    : $USERNAME"
+  ui_say "  Equipo     : $HOSTNAME_"
+  ui_say "  Zona       : $TIMEZONE · teclado $KEYMAP"
+  ui_say "  Componentes: ${COMPONENTS[*]}"
+  ui_say "  Arranque   : systemd-boot (UEFI)"
+  ui_hr
+  ui_confirm "¿Empezar la instalación?" n || { ui_warn "Cancelado."; exit 1; }
+}
+
+# --------------------------------------------------------------- instalación
+
+do_partition() {
+  ui_step "Particionando $DISK"
+  printf 'label: gpt\n,512M,U\n,,L\n' | run sfdisk --wipe always --wipe-partitions always "$DISK"
+  run partprobe "$DISK" 2>/dev/null || true
+  sleep 1
+  run mkfs.vfat -F32 -n K3N0S-ESP "$ESP"
+  run mkfs.ext4 -F -L k3n0s "$ROOT"
+}
+
+do_mount() {
+  ui_step "Montando"
+  run mount "$ROOT" "$TARGET"
+  run mkdir -p "$TARGET/boot"
+  run mount "$ESP" "$TARGET/boot"
+}
+
+do_pacstrap() {
+  ui_step "Desplegando el sistema base (unos minutos)"
+  run pacstrap -K "$TARGET" \
+    base base-devel linux-aarch64 linux-firmware mkinitcpio \
+    sudo networkmanager nano vim zsh git curl wget \
+    efibootmgr dosfstools e2fsprogs
+  run genfstab -U "$TARGET" >> "$TARGET/etc/fstab"
+}
+
+do_provision() {
+  ui_step "Configurando el sistema"
+  run mkdir -p "$TARGET/root/k3n0s"
+  run cp -a "$SELF_DIR/lib" "$KIT_DIR" "$TARGET/root/k3n0s/"
+  chmod +x "$TARGET/root/k3n0s/lib/provision.sh" 2>/dev/null || true
+  local comps; comps=$(printf '%s ' "${COMPONENTS[@]}")
+  if [ "$DRY" = 1 ]; then
+    run env K3N_PASSWORD='***' arch-chroot "$TARGET" /root/k3n0s/lib/provision.sh \
+      --kit /root/k3n0s/kit --user "$USERNAME" --host "$HOSTNAME_" --tz "$TIMEZONE" \
+      --keymap "$KEYMAP" --components "$comps"
+  else
+    K3N_PASSWORD="$PASSWORD" arch-chroot "$TARGET" /root/k3n0s/lib/provision.sh \
+      --kit /root/k3n0s/kit --user "$USERNAME" --host "$HOSTNAME_" --tz "$TIMEZONE" \
+      --keymap "$KEYMAP" --components "$comps"
+  fi
+}
+
+cmd_install() {
+  ui_require_tty
+  need_kit
+  preflight
+  wizard
+  do_partition
+  do_mount
+  do_pacstrap
+  do_provision
+  printf '%s' "$CLR"
+  ui_ok "Instalación terminada."
+  ui_say "  Retira la ISO y reinicia (${B}reboot${R})."
+}
+
+# ------------------------------------------------------------- post-instalación
+
+cmd_setup() {
+  ui_require_tty
+  need_kit
+  [ "$(id -u)" -eq 0 ] || ui_die "Ejecuta con sudo."
+  ui_menu "¿Qué quieres aplicar?" \
+    "Todo el perfil" \
+    "Solo paquetes" \
+    "Solo dotfiles y escritorio" \
+    "Cancelar"
+  local mode=$REPLY
+  [ "$mode" = 3 ] && exit 0
+  K3N_MODE=$mode bash "$SELF_DIR/lib/provision.sh" --kit "$KIT_DIR" \
+    --existing --user "${SUDO_USER:-$USER}"
+}
+
+# ------------------------------------------------------------------- doctor
+
+cmd_doctor() {
+  ui_banner
+  ui_say "Arquitectura : $(uname -m)"
+  ui_say "UEFI         : $([ -d /sys/firmware/efi ] && echo sí || echo no)"
+  ui_say "Root         : $(id -u)"
+  ui_say "Kit          : $KIT_DIR"
+  if [ -d "$KIT_DIR" ]; then
+    ui_say "Paquetes     : core=$(pkg_list core | wc -l) desktop=$(pkg_list desktop | wc -l) security=$(pkg_list security | wc -l)"
+    [ -f "$KIT_DIR/dotfiles.tar.zst" ] && ui_ok "dotfiles.tar.zst presente" || ui_warn "sin dotfiles"
+    [ -d "$KIT_DIR/wallpaper" ] && ui_ok "wallpaper presente" || ui_warn "sin wallpaper"
+  else
+    ui_warn "Kit ausente"
+  fi
+  ui_say "Discos       :"
+  list_disks | sed 's/^/  /'
+}
+
+usage() {
+  cat <<EOF
+${B}K3n0sOS ${K3N_VERSION}${R}
+
+  bash k3n0s install   Instalación guiada en una ISO live (aarch64 + UEFI)
+  bash k3n0s setup     Aplica/actualiza el perfil en un sistema ya instalado
+  bash k3n0s doctor    Diagnóstico del entorno y del kit
+
+Variables:
+  K3N_KIT=<dir>     Ruta del kit (por defecto ./kit)
+  K3N_DRY=1         No ejecuta nada, solo muestra los comandos
+EOF
+}
+
+case "${1:-}" in
+  install) cmd_install ;;
+  setup)   cmd_setup ;;
+  doctor)  cmd_doctor ;;
+  ""|-h|--help|help) usage ;;
+  *) usage; exit 1 ;;
+esac
