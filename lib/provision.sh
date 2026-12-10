@@ -127,10 +127,13 @@ if has_component terminal; then
   step "Ghostty"
   if command -v ghostty >/dev/null 2>&1; then
     ui_ok "ya instalado"
+  elif [ -f "$KIT/ghostty/ghostty" ]; then
+    install -Dm755 "$KIT/ghostty/ghostty" /usr/local/bin/ghostty
+    ui_ok "binario aarch64 en /usr/local/bin/ghostty"
   elif pacman -Si ghostty >/dev/null 2>&1; then
     pacman -S --needed --noconfirm ghostty 2>&1 | tail -2
   else
-    ui_warn "Ghostty no está en ALARM; se compilará desde AUR (tarda)."
+    ui_warn "Sin Ghostty: el kit no trae binario y ALARM no lo empaqueta."
   fi
 fi
 if has_component desktop; then install_pkgs desktop $(pkg_list desktop); fi
@@ -184,7 +187,7 @@ step "Servicios"
 systemctl enable NetworkManager >/dev/null 2>&1 || true
 systemctl enable systemd-timesyncd >/dev/null 2>&1 || true
 systemctl enable bluetooth >/dev/null 2>&1 || true
-systemctl enable sddm >/dev/null 2>&1 || true
+# Sin display manager a propósito: .zprofile arranca Hyprland en tty1
 if [ -f "$KIT/services.txt" ]; then
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -198,7 +201,22 @@ HOME_DIR="/home/$USER_"
 if [ -f "$KIT/dotfiles.tar.zst" ]; then
   step "Aplicando dotfiles"
   runuser -u "$USER_" -- tar --zstd -xf "$KIT/dotfiles.tar.zst" -C "$HOME_DIR" 2>/dev/null || true
+  # Las configs vienen con el home del origen: reescribir al usuario destino
+  if [ "$USER_" != "k3n0s" ]; then
+    while IFS= read -r f; do
+      sed -i "s#/home/k3n0s#/home/$USER_#g" "$f"
+    done < <(grep -rIl '/home/k3n0s' "$HOME_DIR" 2>/dev/null || true)
+  fi
   chown -R "$USER_:$USER_" "$HOME_DIR"
+
+  # .zshrc carga oh-my-zsh y powerlevel10k: si faltan, el prompt sale roto
+  if grep -q 'oh-my-zsh' "$HOME_DIR/.zshrc" 2>/dev/null; then
+    step "Prompt de zsh"
+    [ -d "$HOME_DIR/.oh-my-zsh" ] || runuser -u "$USER_" -- \
+      git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$HOME_DIR/.oh-my-zsh" >/dev/null 2>&1 || ui_warn "oh-my-zsh no se pudo clonar"
+    [ -d "$HOME_DIR/.powerlevel10k" ] || runuser -u "$USER_" -- \
+      git clone --depth 1 https://github.com/romkatv/powerlevel10k.git "$HOME_DIR/.powerlevel10k" >/dev/null 2>&1 || ui_warn "powerlevel10k no se pudo clonar"
+  fi
 fi
 
 #################################################################### wallpaper

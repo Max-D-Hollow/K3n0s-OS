@@ -39,11 +39,17 @@ if [ -n "$EXPORT" ]; then
 
   # Dotfiles y configs del sistema
   if [ -f "$SRC/dotfiles.tar.zst" ]; then cp "$SRC/dotfiles.tar.zst" "$OUT/"; say "dotfiles incluidos"; fi
+  # Ghostty no está en ALARM: el binario aarch64 ya compilado viaja en el kit
+  if [ -f "$ROOT/assets/ghostty/ghostty" ]; then
+    mkdir -p "$OUT/ghostty"
+    cp "$ROOT/assets/ghostty/ghostty" "$OUT/ghostty/ghostty"
+    say "Ghostty incluido"
+  fi
   if [ -f "$SRC/etc-limited.tar.gz" ]; then cp "$SRC/etc-limited.tar.gz" "$OUT/"; fi
   if [ -d "$SRC/wallpaper" ]; then
     cp -R "$SRC/wallpaper" "$OUT/"
-    WFILE=$(ls "$OUT/wallpaper"/default.* 2>/dev/null | head -1 || true)
-    if [ -n "$WFILE" ]; then
+    WFILE=$(ls "$OUT/wallpaper"/default.* "$OUT/wallpaper"/hllw.* 2>/dev/null | head -1 || true)
+    if [ -n "$WFILE" ] && ! grep -q '^WALLPAPER_HOME=' "$OUT/wallpaper/info.txt" 2>/dev/null; then
       SRCW=$(sed -n 's/^WALLPAPER_SOURCE=//p' "$OUT/wallpaper/info.txt" 2>/dev/null || true)
       WHOME=""
       case $SRCW in /home/*/*) WHOME=${SRCW#/home/*/} ;; esac
@@ -92,9 +98,13 @@ fi
 # Limpieza de listas: comentarios fuera, duplicados fuera
 for f in "$OUT"/packages-*.txt; do
   [ -f "$f" ] || continue
-  grep -vE '^\s*(#|$)' "$f" | sort -u > "$f.clean" && mv "$f.clean" "$f"
+  grep -vE '^\s*(#|$)' "$f" | sort -u > "$f.clean" || true
+  mv "$f.clean" "$f"
 done
-[ -f "$OUT/aur.txt" ] && grep -vE '^\s*(#|$)' "$OUT/aur.txt" | sort -u > "$OUT/aur.txt.clean" && mv "$OUT/aur.txt.clean" "$OUT/aur.txt" || true
+if [ -f "$OUT/aur.txt" ]; then
+  grep -vE '^\s*(#|$)' "$OUT/aur.txt" | sort -u > "$OUT/aur.txt.clean" || true
+  mv "$OUT/aur.txt.clean" "$OUT/aur.txt"
+fi
 
 #################################################################### meta
 say "Escribiendo metadatos"
@@ -104,7 +114,7 @@ say "Escribiendo metadatos"
   printf '  "version": "0.1.0",\n'
   printf '  "created": "%s",\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   printf '  "arch": "aarch64",\n'
-  printf '  "source": "%s",\n' "${EXPORT:+export}${EXPORT:-default-profiles}"
+  printf '  "source": "%s",\n' "${EXPORT:-default-profiles}"
   printf '  "packages": {'
   first=1
   for f in "$OUT"/packages-*.txt; do

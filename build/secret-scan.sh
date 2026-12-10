@@ -21,7 +21,7 @@ done < <(find "$DIR" -type f \
      -o -name 'known_hosts' -o -name 'authorized_keys' \) 2>/dev/null)
 
 # 2) Contenido: claves y tokens conocidos
-PATTERNS='BEGIN (OPENSSH|RSA|EC|DSA|PGP) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|shpat_[0-9a-f]{32}|-----BEGIN'
+PATTERNS='BEGIN (OPENSSH|RSA|EC|DSA|PGP) PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|shpat_[0-9a-f]{32}|"(password|passwd|secret|token|api[_-]?key|private[_-]?key|auth[_-]?token)"[[:space:]]*:[[:space:]]*"[^"]{6,}"|-----BEGIN'
 
 while IFS= read -r line; do
   hit "posible secreto -> $line"

@@ -4,7 +4,7 @@ Instalador reproducible de mi entorno de Arch Linux (aarch64) sobre UTM en Apple
 
 ![K3n0sOS](docs/assets/preview-desktop.jpg)
 
-En lugar de enviar un disco virtual de ~40 GB, esto envía ~200 MB: la lista de paquetes,
+En lugar de enviar un disco virtual de ~40 GB, esto envía ~25 MB: la lista de paquetes,
 los servicios, los dotfiles y el fondo de pantalla. El destinatario arranca una ISO
 aarch64, lanza un comando y un asistente le guía por la instalación.
 
@@ -52,6 +52,13 @@ el disco. Sin dependencias externas: ANSI puro, funciona en cualquier ISO live.
 
 ## Probarlo ya
 
+Dos kits, según lo que haya que hacer:
+
+| Fichero | Contenido | Para qué |
+| --- | --- | --- |
+| `dist/K3n0sOS-kit-personal.run` | Mi setup completo: paquetes, dotfiles, atajos, Ghostty, wallpaper | Instalar o aplicar mi entorno |
+| `dist/K3n0sOS-kit-default.run` | Perfil genérico y wallpaper, sin dotfiles | Probar el motor en una VM limpia |
+
 ```bash
 git clone https://github.com/Max-D-Hollow/K3n0sOS.git
 cd K3n0sOS
@@ -68,23 +75,24 @@ curl -O http://192.168.64.1:8000/dist/K3n0sOS-kit-personal.run
 sudo bash K3n0sOS-kit-personal.run setup
 ```
 
-El `...-personal.run` sale de `build/make-kit.sh --export <export> --run`. El
-`...-default.run` del repo es el perfil genérico con el wallpaper, sin dotfiles ni atajos.
+`setup` aplica paquetes, dotfiles, servicios, Ghostty y wallpaper sobre el sistema actual
+sin reparticionar ni tocar el arranque. Si el home no es `k3n0s`, las rutas de las configs
+se reescriben al usuario real.
 
 ## Verificado
 
-- Nombres de paquete contrastados con `archlinuxarm.org`: 80 de 82 existen; `ghostty` y
-  `nerd-fonts-jetbrains-mono` van por AUR.
-- BlackArch publica repo `aarch64` (4338 paquetes); el set de seguridad está filtrado
-  contra él.
+- Nombres de paquete contrastados con `archlinuxarm.org`; el set de seguridad está
+  filtrado contra el repo `aarch64` de BlackArch (4338 paquetes).
 - `/boot/Image` e `/boot/initramfs-linux.img` confirmados en el PKGBUILD de
   `linux-aarch64`.
 - Menús y checklist del asistente probados en PTY; el `.run` se descomprime y arranca.
-- El escáner de secretos bloquea tokens y claves, y aprueba el kit.
+- El escáner de secretos bloquea tokens y claves, y aprueba el kit personal.
+- El kit personal sale del export real de mi VM: 157 ficheros de dotfiles, 134 paquetes
+  repartidos por componente y el binario aarch64 de Ghostty 1.4.0.
 
 **No verificado todavía:** el flujo completo sobre disco real (particionado, `pacstrap`,
-arranque con systemd-boot). Eso requiere una VM limpia: es el último paso antes de darlo
-por bueno.
+arranque con systemd-boot) y `setup` ejecutado de principio a fin sobre un Arch ajeno.
+Requiere una VM limpia y un usuario distinto: es el último paso antes de darlo por bueno.
 
 ## Seguridad
 

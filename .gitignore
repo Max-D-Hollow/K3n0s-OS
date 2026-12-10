@@ -6,6 +6,7 @@ kit/
 out/
 dist/*
 !dist/K3n0sOS-kit-default.run
+!dist/K3n0sOS-kit-personal.run
 *.tar.zst
 *.tar.gz
 *.qcow2
