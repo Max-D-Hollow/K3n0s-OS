@@ -2,7 +2,9 @@
 
 Instalador reproducible de mi entorno de Arch Linux (aarch64) sobre UTM en Apple Silicon.
 
-![K3n0sOS](docs/assets/preview-desktop.jpg)
+![K3n0sOS — Ghostty con fastfetch sobre Waybar](docs/assets/preview-desktop.jpg)
+
+![K3n0sOS — escritorio limpio con el fondo Hollow Sound](docs/assets/preview-system.jpg)
 
 En lugar de enviar un disco virtual de ~40 GB, esto envía ~25 MB: la lista de paquetes,
 los servicios, los dotfiles y el fondo de pantalla. El destinatario arranca una ISO
