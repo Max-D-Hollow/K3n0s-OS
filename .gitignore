@@ -1,0 +1,13 @@
+.DS_Store
+._*
+.AppleDouble
+data/
+dist/
+out/
+*.tar.zst
+*.tar.gz
+*.qcow2
+*.img
+*.iso
+*.token
+*.secret
