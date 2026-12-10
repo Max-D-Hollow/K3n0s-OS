@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 KIT=""; USER_=""; HOST_="k3n0s"; TZ_="Europe/Madrid"; KEYMAP_="es"
-COMPONENTS="core"; EXISTING=0
+COMPONENTS=""; EXISTING=0
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/ui.sh
 source "$SELF_DIR/ui.sh"
@@ -26,6 +26,16 @@ done
 [ -d "$KIT" ] || ui_die "Kit inexistente: $KIT"
 [ -n "$USER_" ] || ui_die "Falta --user"
 : "${K3N_PASSWORD:=}"
+
+# Sin --components: aplicar todo lo que traiga el kit
+if [ -z "$COMPONENTS" ]; then
+  for f in "$KIT"/packages-*.txt; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f" .txt)
+    COMPONENTS+=" ${n#packages-}"
+  done
+  COMPONENTS=${COMPONENTS# }
+fi
 
 PKG_DIR=/etc/pacman.d
 TMP_SUDO=/etc/sudoers.d/99-k3n0s-tmp
@@ -75,19 +85,23 @@ hwclock --systohc 2>/dev/null || true
 pacman-key --init >/dev/null 2>&1 || true
 pacman-key --populate archlinuxarm archlinux >/dev/null 2>&1 || pacman-key --populate >/dev/null 2>&1 || true
 
-echo "$HOST_" > /etc/hostname
-cat > /etc/hosts <<EOF
+if [ "$EXISTING" = 0 ]; then
+  echo "$HOST_" > /etc/hostname
+  cat > /etc/hosts <<EOF
 127.0.0.1 localhost
 ::1 localhost
 127.0.1.1 $HOST_
 EOF
-ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime
+  ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime
 
-sed -i "s/^#\?en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen
-sed -i "s/^#\?es_ES.UTF-8/es_ES.UTF-8/" /etc/locale.gen
-locale-gen >/dev/null
-echo "LANG=en_US.UTF-8" > /etc/locale.conf
-echo "KEYMAP=$KEYMAP_" > /etc/vconsole.conf
+  sed -i "s/^#\?en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen
+  sed -i "s/^#\?es_ES.UTF-8/es_ES.UTF-8/" /etc/locale.gen
+  locale-gen >/dev/null
+  echo "LANG=en_US.UTF-8" > /etc/locale.conf
+  echo "KEYMAP=$KEYMAP_" > /etc/vconsole.conf
+else
+  ui_info "Modo sistema existente: no toco hostname, locale ni zona horaria."
+fi
 
 #################################################################### usuario
 if ! id "$USER_" >/dev/null 2>&1; then
@@ -189,20 +203,20 @@ fi
 
 #################################################################### wallpaper
 if [ -d "$KIT/wallpaper" ]; then
-  WP=$(ls "$KIT/wallpaper"/default.* 2>/dev/null | head -1)
-  if [ -n "$WP" ]; then
+  WNAME=$(sed -n 's/^WALLPAPER_NAME=//p' "$KIT/wallpaper/info.txt" 2>/dev/null | head -1)
+  [ -n "$WNAME" ] || WNAME=$(basename "$(ls "$KIT/wallpaper"/default.* 2>/dev/null | head -1)")
+  WHOME=$(sed -n 's/^WALLPAPER_HOME=//p' "$KIT/wallpaper/info.txt" 2>/dev/null | head -1)
+  WP="$KIT/wallpaper/$WNAME"
+  if [ -f "$WP" ]; then
     step "Fondo de pantalla"
     mkdir -p /usr/share/backgrounds/k3n0s
-    cp -f "$WP" "/usr/share/backgrounds/k3n0s/$(basename "$WP")"
-    SRC=$(sed -n 's/^WALLPAPER_SOURCE=//p' "$KIT/wallpaper/info.txt" 2>/dev/null || true)
-    if [ -n "$SRC" ] && [ "$SRC" != "/root/k3n0s/kit/wallpaper/default"* ]; then
-      REL=${SRC#*/home/*/}
-      if [ "$REL" != "$SRC" ] && [ -n "$REL" ]; then
-        mkdir -p "$HOME_DIR/$(dirname "$REL")"
-        cp -f "$WP" "$HOME_DIR/$REL"
-        chown -R "$USER_:$USER_" "$HOME_DIR/$(dirname "$REL")"
-      fi
+    cp -f "$WP" "/usr/share/backgrounds/k3n0s/$WNAME"
+    if [ -n "$WHOME" ]; then
+      mkdir -p "$HOME_DIR/$(dirname "$WHOME")"
+      cp -f "$WP" "$HOME_DIR/$WHOME"
     fi
+    chown -R "$USER_:$USER_" "$HOME_DIR" 2>/dev/null || true
+    ui_ok "/usr/share/backgrounds/k3n0s/$WNAME"
   fi
 fi
 

@@ -97,6 +97,22 @@ reboot
 Cuando se apague, en UTM: **Settings → Drives → desmarca la ISO** y arranca de nuevo.
 Entrarás en tu escritorio con el fondo, la terminal, el navegador y los atajos ya puestos.
 
+## Si ya tienes Arch instalado (kit personal)
+
+Si el sistema ya está montado y solo falta la configuración, no reinstales nada:
+
+```bash
+curl -O http://192.168.64.1:8000/dist/K3n0sOS-kit-personal.run
+sudo bash K3n0sOS-kit-personal.run setup
+```
+
+`setup` aplica paquetes, dotfiles, servicios y wallpaper sobre el sistema actual. No
+reparticiona ni toca el arranque.
+
+> El fichero `K3n0sOS-kit-personal.run` lo genera el dueño del setup con su export. El
+> `...-default.run` que viene en el repo solo trae el perfil genérico y el wallpaper: no
+> incluye dotfiles, atajos ni `.bashrc`.
+
 ## Si algo falla
 
 - **No hay red en la ISO**: repite `nmtui`. Sin red no hay instalación.

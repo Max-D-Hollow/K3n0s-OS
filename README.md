@@ -69,6 +69,16 @@ python3 -m http.server 8000          # desde el Mac, para servir el kit a la ISO
 Después, en una ISO archboot aarch64 dentro de UTM, sigue
 [`docs/INSTALAR.md`](docs/INSTALAR.md).
 
+Si el Arch ya está instalado y solo falta la configuración:
+
+```bash
+curl -O http://192.168.64.1:8000/dist/K3n0sOS-kit-personal.run
+sudo bash K3n0sOS-kit-personal.run setup
+```
+
+El `...-personal.run` sale de `build/make-kit.sh --export <export> --run`. El
+`...-default.run` del repo es el perfil genérico con el wallpaper, sin dotfiles ni atajos.
+
 ## Verificado
 
 - Nombres de paquete contrastados con `archlinuxarm.org`: 80 de 82 existen; `ghostty` y

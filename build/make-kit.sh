@@ -40,7 +40,16 @@ if [ -n "$EXPORT" ]; then
   # Dotfiles y configs del sistema
   if [ -f "$SRC/dotfiles.tar.zst" ]; then cp "$SRC/dotfiles.tar.zst" "$OUT/"; say "dotfiles incluidos"; fi
   if [ -f "$SRC/etc-limited.tar.gz" ]; then cp "$SRC/etc-limited.tar.gz" "$OUT/"; fi
-  if [ -d "$SRC/wallpaper" ]; then cp -R "$SRC/wallpaper" "$OUT/"; fi
+  if [ -d "$SRC/wallpaper" ]; then
+    cp -R "$SRC/wallpaper" "$OUT/"
+    WFILE=$(ls "$OUT/wallpaper"/default.* 2>/dev/null | head -1 || true)
+    if [ -n "$WFILE" ]; then
+      SRCW=$(sed -n 's/^WALLPAPER_SOURCE=//p' "$OUT/wallpaper/info.txt" 2>/dev/null || true)
+      WHOME=""
+      case $SRCW in /home/*/*) WHOME=${SRCW#/home/*/} ;; esac
+      printf 'WALLPAPER_NAME=%s\nWALLPAPER_HOME=%s\n' "$(basename "$WFILE")" "$WHOME" > "$OUT/wallpaper/info.txt"
+    fi
+  fi
   if [ -f "$SRC/units-system.txt" ]; then
     grep -oE '^[a-zA-Z0-9@._-]+\.service' "$SRC/units-system.txt" \
       | grep -vE '^(systemd-|dbus|getty|remote-fs|NetworkManager-wait|user@)' | sort -u > "$OUT/services.txt" || true
@@ -72,7 +81,12 @@ else
     b=$(basename "$f" .txt)
     if [ "$b" = aur ]; then cp "$f" "$OUT/aur.txt"; else cp "$f" "$OUT/packages-$b.txt"; fi
   done
-  warn "Sin dotfiles ni wallpaper: este kit prueba el motor, no tu setup."
+  if [ -f "$ROOT/assets/wallpaper/hllw.jpg" ]; then
+    mkdir -p "$OUT/wallpaper"
+    cp "$ROOT/assets/wallpaper/hllw.jpg" "$OUT/wallpaper/default.jpg"
+    printf 'WALLPAPER_NAME=default.jpg\nWALLPAPER_HOME=Pictures/Wallpapers/hllw.jpg\n' > "$OUT/wallpaper/info.txt"
+  fi
+  warn "Sin dotfiles: este kit trae el perfil genérico y el wallpaper."
 fi
 
 # Limpieza de listas: comentarios fuera, duplicados fuera

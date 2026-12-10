@@ -188,16 +188,16 @@ cmd_install() {
 cmd_setup() {
   ui_require_tty
   need_kit
-  [ "$(id -u)" -eq 0 ] || ui_die "Ejecuta con sudo."
-  ui_menu "¿Qué quieres aplicar?" \
-    "Todo el perfil" \
-    "Solo paquetes" \
-    "Solo dotfiles y escritorio" \
-    "Cancelar"
-  local mode=$REPLY
-  [ "$mode" = 3 ] && exit 0
-  K3N_MODE=$mode bash "$SELF_DIR/lib/provision.sh" --kit "$KIT_DIR" \
-    --existing --user "${SUDO_USER:-$USER}"
+  [ "$(id -u)" -eq 0 ] || ui_die "Ejecuta con sudo: sudo bash k3n0s setup"
+  local u="${SUDO_USER:-$USER}"
+  ui_banner
+  ui_say "Aplica el kit sobre el sistema actual. No reinstala, no toca el arranque."
+  ui_say "Usuario destino: ${B}$u${R}"
+  if [ ! -f "$KIT_DIR/dotfiles.tar.zst" ]; then
+    ui_warn "Este kit no trae dotfiles: se aplicarán paquetes y wallpaper solamente."
+  fi
+  ui_confirm "¿Continuar?" y || exit 0
+  K3N_PASSWORD="" bash "$SELF_DIR/lib/provision.sh" --kit "$KIT_DIR" --existing --user "$u"
 }
 
 # ------------------------------------------------------------------- doctor
