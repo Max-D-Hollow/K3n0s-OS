@@ -1,0 +1,2 @@
+# Navegador de respaldo; Zen se instala aparte desde su build aarch64
+firefox

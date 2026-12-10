@@ -53,9 +53,36 @@ el disco. Sin dependencias externas: ANSI puro, funciona en cualquier ISO live.
 
 - [x] Recolector de setup (`collect/collect.sh`)
 - [x] Asistente e instalador (`k3n0s`, `lib/`)
-- [ ] Kit de instalación (`build/`)
-- [ ] Guía paso a paso para el destinatario
-- [ ] Prueba completa de extremo a extremo en una VM limpia
+- [x] Kit de instalación (`build/make-kit.sh`), probado con el perfil por defecto
+- [x] Ejecutable único autocontenido (`dist/K3n0sOS-kit-default.run`)
+- [x] Guía paso a paso del destinatario ([`docs/INSTALAR.md`](docs/INSTALAR.md))
+- [ ] Instalación completa de extremo a extremo en una VM limpia
+
+## Probarlo ya
+
+```bash
+git clone https://github.com/Max-D-Hollow/K3n0sOS.git
+cd K3n0sOS
+python3 -m http.server 8000          # desde el Mac, para servir el kit a la ISO
+```
+
+Después, en una ISO archboot aarch64 dentro de UTM, sigue
+[`docs/INSTALAR.md`](docs/INSTALAR.md).
+
+## Verificado
+
+- Nombres de paquete contrastados con `archlinuxarm.org`: 80 de 82 existen; `ghostty` y
+  `nerd-fonts-jetbrains-mono` van por AUR.
+- BlackArch publica repo `aarch64` (4338 paquetes); el set de seguridad está filtrado
+  contra él.
+- `/boot/Image` e `/boot/initramfs-linux.img` confirmados en el PKGBUILD de
+  `linux-aarch64`.
+- Menús y checklist del asistente probados en PTY; el `.run` se descomprime y arranca.
+- El escáner de secretos bloquea tokens y claves, y aprueba el kit.
+
+**No verificado todavía:** el flujo completo sobre disco real (particionado, `pacstrap`,
+arranque con systemd-boot). Eso requiere una VM limpia: es el último paso antes de darlo
+por bueno.
 
 ## Seguridad
 

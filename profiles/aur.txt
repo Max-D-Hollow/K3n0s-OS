@@ -1,0 +1,2 @@
+# AUR (se compila con makepkg). Ghostty no está en ALARM.
+ghostty

@@ -50,7 +50,7 @@ install_pkgs() { # instala ignorando paquetes que ya no existen en los repos
   done
   if [ "${#ok[@]}" -gt 0 ]; then
     step "Instalando $name (${#ok[@]} paquetes)"
-    pacman -S --needed --noconfirm --disable-download-timeout "${ok[@]}" 2>&1 | tee -a "$log" | tail -3
+    pacman -S --needed --noconfirm --disable-download-timeout "${ok[@]}" 2>&1 | tee -a "$log" | tail -3 || ui_warn "Alguno falló en $name; sigue el log."
   fi
 }
 
@@ -108,7 +108,17 @@ chmod 440 "$TMP_SUDO"
 if has_component core; then install_pkgs core $(pkg_list core); fi
 if has_component dev; then install_pkgs dev $(pkg_list dev); fi
 if has_component audio; then install_pkgs audio $(pkg_list audio); fi
-if has_component terminal; then install_pkgs terminal $(pkg_list terminal); fi
+if has_component terminal; then
+  install_pkgs terminal $(pkg_list terminal)
+  step "Ghostty"
+  if command -v ghostty >/dev/null 2>&1; then
+    ui_ok "ya instalado"
+  elif pacman -Si ghostty >/dev/null 2>&1; then
+    pacman -S --needed --noconfirm ghostty 2>&1 | tail -2
+  else
+    ui_warn "Ghostty no está en ALARM; se compilará desde AUR (tarda)."
+  fi
+fi
 if has_component desktop; then install_pkgs desktop $(pkg_list desktop); fi
 
 #################################################################### seguridad
@@ -138,8 +148,8 @@ if [ "$EXISTING" = 0 ]; then
   step "Instalando systemd-boot"
   bootctl --esp-path=/boot install >/dev/null 2>&1 || true
   ROOT_UUID=$(findmnt -no UUID /)
-  KERNEL=$(ls /boot/Image* 2>/dev/null | head -1 | xargs -r basename) || KERNEL=""
-  [ -n "$KERNEL" ] || KERNEL="Image"
+  KERNEL="Image"
+  [ -f /boot/Image ] || ui_warn "No hay /boot/Image todavía; revisa el kernel."
   mkdir -p /boot/loader/entries
   cat > /boot/loader/loader.conf <<EOF
 default k3n0s.conf
@@ -160,6 +170,7 @@ step "Servicios"
 systemctl enable NetworkManager >/dev/null 2>&1 || true
 systemctl enable systemd-timesyncd >/dev/null 2>&1 || true
 systemctl enable bluetooth >/dev/null 2>&1 || true
+systemctl enable sddm >/dev/null 2>&1 || true
 if [ -f "$KIT/services.txt" ]; then
   while IFS= read -r s; do
     [ -n "$s" ] || continue

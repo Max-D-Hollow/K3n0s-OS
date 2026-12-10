@@ -1,0 +1,18 @@
+# Seguridad: ALARM + BlackArch aarch64
+nmap
+masscan
+hydra
+hashcat
+aircrack-ng
+tcpdump
+socat
+wireshark-qt
+sqlmap
+john
+ffuf
+nuclei
+subfinder
+amass
+responder
+chisel
+feroxbuster

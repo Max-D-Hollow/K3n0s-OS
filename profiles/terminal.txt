@@ -1,0 +1,3 @@
+# Terminales y multipantalla
+kitty
+tmux

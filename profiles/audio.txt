@@ -1,0 +1,7 @@
+# Audio y Bluetooth
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+bluez
+bluez-utils

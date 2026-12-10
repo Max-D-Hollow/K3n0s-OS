@@ -1,0 +1,12 @@
+# Desarrollo y multimedia
+python
+python-pip
+nodejs
+npm
+rust
+go
+docker
+podman
+mpv
+ffmpeg
+imagemagick

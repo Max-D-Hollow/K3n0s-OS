@@ -2,8 +2,10 @@
 ._*
 .AppleDouble
 data/
-dist/
+kit/
 out/
+dist/*
+!dist/K3n0sOS-kit-default.run
 *.tar.zst
 *.tar.gz
 *.qcow2
