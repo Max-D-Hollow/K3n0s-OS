@@ -8,7 +8,7 @@
 set -Eeuo pipefail
 
 KIT=""; OUT=/var/tmp/k3n0s.img; SIZE=20G
-COMPONENTS="core desktop terminal audio"; USER_=k3n0s
+COMPONENTS="core desktop terminal audio dev browser"; USER_=k3n0s; USER_=k3n0s
 TZ_=Europe/Madrid; KEYMAP=es; HOST_=k3n0s
 ROOTFS_URL=http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -30,12 +30,17 @@ done
 MNT=$(mktemp -d /var/tmp/k3n-mnt.XXXX)
 LOOP=""
 cleanup() {
+  # Desmontar SIEMPRE antes de borrar: rm -rf sobre /dev montado destruye los
+  # nodos de dispositivo del sistema anfitrion.
+  for m in dev proc sys; do
+    mountpoint -q "$MNT/$m" && umount -R "$MNT/$m" || true
+  done
   mountpoint -q "$MNT/boot" && umount "$MNT/boot" || true
   mountpoint -q "$MNT" && umount "$MNT" || true
   [ -n "$LOOP" ] && losetup -d "$LOOP" 2>/dev/null || true
-  rm -rf "$MNT"
+  if [ -d "$MNT" ] && ! mountpoint -q "$MNT"; then rm -rf "$MNT"; fi
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM
 
 step() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 
@@ -78,7 +83,7 @@ mkdir -p "$MNT/etc/systemd/system"
 cp "$REPO/guest/firstrun/k3n0s-firstrun.service" "$MNT/etc/systemd/system/"
 
 step "Instalando el sistema (chroot)"
-cp /etc/resolv.conf "$MNT/etc/resolv.conf"
+rm -f "$MNT/etc/resolv.conf" && cat /etc/resolv.conf > "$MNT/etc/resolv.conf"
 mount -t proc proc "$MNT/proc" 2>/dev/null || true
 mount -t sysfs sys "$MNT/sys" 2>/dev/null || true
 mount --bind /dev "$MNT/dev" 2>/dev/null || true
@@ -86,6 +91,10 @@ mount --bind /dev "$MNT/dev" 2>/dev/null || true
 chroot "$MNT" /bin/bash -euo pipefail <<CHROOT
 pacman-key --init >/dev/null 2>&1 || true
 pacman-key --populate archlinuxarm >/dev/null 2>&1 || true
+# El rootfs de ALARM trae un usuario alarm/alarm con uid 1000: fuera antes de crear
+# el usuario real, para que este herede el uid y no quede una cuenta abierta.
+userdel -r alarm 2>/dev/null || true
+groupdel alarm 2>/dev/null || true
 pacman -Syu --noconfirm --disable-download-timeout >/dev/null
 bash /opt/k3n0s/lib/provision.sh \
   --kit /opt/k3n0s/kit --user $USER_ --host $HOST_ --tz $TZ_ \

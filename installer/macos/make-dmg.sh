@@ -13,22 +13,33 @@ VERSION=${VERSION:-0.0.1}
 say() { printf '\033[1;36m== %s\033[0m\n' "$*"; }
 
 rm -rf "$APP" "$OUT/dmg" "$OUT/K3n0sOS-${VERSION}-arm64.dmg"
-mkdir -p "$OUT"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 say "Compilando la app"
-cat > /tmp/k3n0s-app.applescript <<'EOF'
-on run
-	set installer to POSIX path of (path to resource "k3n0s-install.sh")
-	tell application "Terminal"
-		activate
-		do script "bash " & quoted form of installer
-	end tell
-end run
-EOF
-osacompile -o "$APP" /tmp/k3n0s-app.applescript
-rm -f /tmp/k3n0s-app.applescript
-cp "$HERE/k3n0s-install.sh" "$HERE/config.template.plist" "$APP/Contents/Resources/"
+swiftc -O -o "$APP/Contents/MacOS/K3n0sOS" "$HERE/K3n0sOS.swift" \
+  -framework Cocoa -target arm64-apple-macos13.0
+
+cp "$HERE/k3n0s-install.sh" "$APP/Contents/Resources/"
 chmod +x "$APP/Contents/Resources/k3n0s-install.sh"
+
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key><string>K3n0sOS</string>
+	<key>CFBundleIdentifier</key><string>dev.k3n0s.installer</string>
+	<key>CFBundleName</key><string>K3n0sOS</string>
+	<key>CFBundleDisplayName</key><string>K3n0sOS</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>${VERSION}</string>
+	<key>CFBundleVersion</key><string>${VERSION}</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+</dict>
+</plist>
+PLIST
 
 if [ -f "$ICON_SRC" ]; then
   say "Icono"
@@ -40,12 +51,10 @@ if [ -f "$ICON_SRC" ]; then
   done
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/K3n0sOS.icns"
   rm -rf "$ICONSET"
-  /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile K3n0sOS" "$APP/Contents/Info.plist" 2>/dev/null || \
-    /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string K3n0sOS" "$APP/Contents/Info.plist"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string K3n0sOS" "$APP/Contents/Info.plist"
 fi
 
-/usr/libexec/PlistBuddy -c "Set :CFBundleName K3n0sOS" "$APP/Contents/Info.plist" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.k3n0s.installer" "$APP/Contents/Info.plist" 2>/dev/null || true
+plutil -lint "$APP/Contents/Info.plist" >/dev/null
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 
 say "Preparando el DMG"
@@ -56,11 +65,13 @@ cat > "$OUT/dmg/LEEME.txt" <<'EOF'
 K3n0sOS · Maxasum D.Hollow
 
 1. Arrastra K3n0sOS.app a Aplicaciones.
-2. Ábrela. Instalará UTM si falta, descargará el sistema y creará la VM.
-3. La primera vez macOS pedirá permiso de administrador para UTM y de red
-   para la máquina virtual: acéptalos.
+2. Ábrela. No hay nada más que hacer: se descarga su propio motor de
+   máquina virtual, el sistema y te deja el escritorio arrancando.
 
-Si macOS dice que la app no se puede abrir (no está notarizada todavía):
+La primera vez macOS puede pedir permiso de red para la máquina virtual:
+acepta. No pide contraseña de administrador.
+
+Si macOS dice que la app no se puede abrir (aún no está notarizada):
 
   xattr -dr com.apple.quarantine /Applications/K3n0sOS.app
 

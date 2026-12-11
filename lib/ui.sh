@@ -97,7 +97,7 @@ ui_checklist() { # $1 prompt, resto items -> CHECKED (1/0 por índice)
   local -a items=("$@") key rest
   local cur=0 i
   CHECKED=()
-  for i in "${items[@]}"; do CHECKED+=(1); done
+  for i in "${items[@]}"; do CHECKED+=("${UI_CHECKLIST_DEFAULT:-1}"); done
   while :; do
     printf '%s' "$CLR"
     printf '%s%s%s\n\n' "$B" "$prompt" "$R"

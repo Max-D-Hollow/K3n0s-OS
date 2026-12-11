@@ -1,7 +1,6 @@
 [Unit]
 Description=K3n0sOS primer arranque
-After=systemd-user-sessions.service network-online.target
-Wants=network-online.target
+After=systemd-user-sessions.service
 ConditionPathExists=!/var/lib/k3n0s/firstrun-done
 Before=getty@tty1.service
 Conflicts=getty@tty1.service
@@ -9,6 +8,7 @@ Conflicts=getty@tty1.service
 [Service]
 Type=oneshot
 ExecStart=/opt/k3n0s/firstrun/k3n0s-firstrun
+ExecStopPost=-/bin/systemctl --no-block start getty@tty1.service
 StandardInput=tty
 StandardOutput=tty
 StandardError=tty

@@ -78,6 +78,32 @@ EOF
 grep -vE 'gokenosys|alias (h|hls|hs|hstop|h-)=|artex' "$D/.zshrc" > "$TMP/zshrc" || true
 cat "$TMP/zshrc" > "$D/.zshrc"
 
+echo "== Depurando la lista de paquetes"
+# El export trae el set completo del equipo de origen: seguridad, bases de datos,
+# herramientas de red. La imagen pública lleva el escritorio; el resto se instala
+# desde el asistente de primer arranque. make-kit.sh reparte esta lista por
+# componentes segun el nombre del paquete.
+cat > "$SRC/pkg-explicit.txt" <<'EOF'
+base base-devel archlinuxarm-keyring linux-aarch64 linux-firmware sudo git openssh
+networkmanager network-manager-applet dhcpcd wget curl unzip which man-db man-pages
+nano less jq dosfstools efibootmgr zstd
+noto-fonts noto-fonts-emoji ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols
+papirus-icon-theme breeze-icons libadwaita libnotify
+playerctl brightnessctl wl-clipboard cliphist grim slurp imv mpv matugen rofi nwg-look
+opencode
+hyprland waybar mako swaybg hypridle hyprlock hyprpaper hyprpolkitagent
+nwg-dock-hyprland polkit-gnome gtk4-layer-shell wlogout
+xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+qt5-wayland qt6-wayland qt5ct qt6ct xorg-xrdb xorg-xwayland
+kitty zsh zsh-autosuggestions zsh-syntax-highlighting
+neovim bat btop fastfetch fd fzf ripgrep starship lsd lazygit yazi
+python python-pip npm
+aircrack-ng burpsuite hashcat masscan nmap sqlmap wireshark-cli
+pipewire pipewire-alsa pipewire-pulse wireplumber pavucontrol
+EOF
+: > "$SRC/pkg-aur.txt"
+printf 'NetworkManager.service\n' > "$SRC/units-system.txt"
+
 echo "== Reempaquetando dotfiles"
 tar --zstd -cf "$SRC/dotfiles.tar.zst" -C "$D" .
 

@@ -36,6 +36,7 @@ ui_ask "Teclado" "es"; KEYMAP=$REPLY
 ui_ask "Nombre de tu agente de OpenCode" "K3N0S"; AGENT=$REPLY
 [[ "$AGENT" =~ ^[A-Za-z0-9._-]+$ ]] || ui_die "Nombre de agente no válido."
 
+UI_CHECKLIST_DEFAULT=0
 ui_checklist "Componentes opcionales:" "Set de seguridad BlackArch (nmap, sqlmap, hashcat, burpsuite...)"
 SECURITY=${CHECKED[0]}
 

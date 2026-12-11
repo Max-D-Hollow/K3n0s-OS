@@ -17,7 +17,7 @@ Instalador gráfico (recomendado):
 
 1. Descarga `K3n0sOS-0.0.1-arm64.dmg` (abajo).
 2. Arrastra la app a Aplicaciones y ábrela.
-3. Acepta el permiso de administrador para instalar UTM y el de red para la VM.
+3. Listo. Se descarga el motor, el sistema y arranca el escritorio. No pide contraseña de administrador.
 
 Terminal:
 

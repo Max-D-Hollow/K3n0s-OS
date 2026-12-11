@@ -1,7 +1,7 @@
 # K3n0sOS
 
 **Arch Linux con Hyprland, listo para usar, dentro de tu Mac.**
-Un clic: instala UTM, crea la máquina virtual y arranca en tu nuevo escritorio.
+Un clic: se descarga lo que necesita, crea la máquina y arranca en tu nuevo escritorio.
 
 ![K3n0sOS — Ghostty con fastfetch sobre Waybar](docs/assets/preview-desktop.jpg)
 
@@ -33,9 +33,8 @@ Requisitos: Mac con M1 o superior, macOS 13+, 30 GB libres y conexión a interne
 ### Opción 1 · Instalador gráfico
 
 Descarga **[K3n0sOS-0.0.1-arm64.dmg](https://github.com/Max-D-Hollow/K3n0sOS/releases/download/v0.0.1/K3n0sOS-0.0.1-arm64.dmg)**
-desde [Releases](https://github.com/Max-D-Hollow/K3n0sOS/releases), arrastra la app a
-Aplicaciones y ábrela. macOS pedirá permiso de administrador para instalar UTM y de red
-para la máquina virtual: acéptalos.
+desde [Releases](https://github.com/Max-D-Hollow/K3n0sOS), arrastra la app a Aplicaciones y ábrela.
+Eso es todo: no hay que instalar UTM, ni crear la máquina, ni tocar la terminal.
 
 > La app todavía no está notarizada por Apple (eso requiere cuenta de desarrollador).
 > Si macOS la bloquea: clic derecho → Abrir, o `xattr -dr com.apple.quarantine /Applications/K3n0sOS.app`.
@@ -53,13 +52,17 @@ brew tap max-d-hollow/k3n0s
 brew install --cask k3n0s
 ```
 
-### Qué hace el instalador, paso a paso
+### Qué hace al abrirse, paso a paso
 
-1. Comprueba que el Mac es Apple Silicon, la versión de macOS y el espacio libre.
-2. Instala **UTM** si no está (descarga oficial, copia a `/Applications`).
-3. Descarga la imagen del sistema por trozos y **verifica el SHA-256** de cada uno.
-4. Crea `~/K3n0sOS/K3n0sOS.utm` con 4 CPU, 8 GB de RAM, red NAT y gráficos virtio.
-5. Abre UTM y arranca la máquina.
+1. Comprueba Apple Silicon, versión de macOS y espacio libre.
+2. Descarga su propio motor de máquina virtual (UTM) y lo guarda en
+   `~/Library/Application Support/K3n0sOS`. **Sin permisos de administrador** y sin
+   aparecer en Launchpad: es parte de K3n0sOS, no un programa aparte.
+3. Descarga el sistema por trozos y verifica el SHA-256 de cada uno.
+4. Crea la máquina (4 CPU, 8 GB de RAM, red compartida, gráficos virtio) y la
+   registra en el motor.
+5. La arranca. La primera vez, dentro de la máquina, te pregunta tu nombre,
+   contraseña, idioma y el nombre de tu agente.
 
 ## Primer arranque
 
@@ -80,7 +83,7 @@ Los atajos, alias de zsh, Waybar, rofi y kitty ya están puestos.
 | 1. Recogida | `collect/collect.sh` en el equipo origen | Exporta paquetes, servicios, dotfiles, `/etc` y wallpaper, sin secretos |
 | 2. Kit | `build/make-kit.sh`, `build/public-kit.sh` | Depura el export y quita datos personales para la imagen pública |
 | 3. Imagen | `guest/image/build-image.sh` | Instala Arch aarch64 en una imagen GPT+ESP, aplica el kit y deja el asistente de primer arranque |
-| 4. Instalador | `installer/macos/k3n0s-install.sh` | UTM, descarga verificada, VM y arranque |
+| 4. Instalador | `installer/macos/k3n0s-install.sh` | Motor propio, descarga verificada, VM y arranque |
 
 Los scripts de instalación llevan la firma del autor:
 
@@ -98,7 +101,7 @@ personal. Está en [`docs/INSTALAR.md`](docs/INSTALAR.md).
 **v0.0.1 — primera versión pública, en pruebas.**
 
 - [x] Escritorio completo, dotfiles y wallpaper probados en la VM de origen
-- [x] Instalador de macOS: UTM, descarga verificada, creación de la VM
+- [x] Instalador de macOS: motor propio, descarga verificada, VM creada y arrancada sin tocar nada
 - [x] Asistente de primer arranque (usuario, idioma, agente, seguridad opcional)
 - [x] Imagen aarch64 generada desde cero con Arch Linux ARM
 - [ ] Firma y notarización de la app con cuenta de desarrollador de Apple
@@ -110,11 +113,13 @@ K3n0sOS nace como una distribución con instaladores para cada sistema:
 
 | Versión | Plataforma | Cómo |
 | --- | --- | --- |
-| v0.0.1 | macOS Apple Silicon | UTM + imagen aarch64 |
+| v0.0.1 | macOS Apple Silicon | motor UTM embebido + imagen aarch64 |
 | v0.1.0 | Linux (Arch, Debian, Fedora) | script de un comando con QEMU/KVM |
 | v0.2.0 | macOS Intel | VirtualBox o QEMU x86_64 |
 | v0.3.0 | Windows | VirtualBox + imagen x86_64 |
 
+La v0.1.0 también sustituye UTM por un runtime propio de K3n0sOS (QEMU + SDL),
+al estilo de Try Omarchy, para que ni siquiera haya un motor de terceros debajo.
 Cada versión amplía herramientas, temas y personalización. La idea es que K3n0sOS
 mejore con el tiempo y que actualizar sea tan fácil como volver a ejecutar el instalador.
 

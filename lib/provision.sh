@@ -66,6 +66,7 @@ install_pkgs() { # instala ignorando paquetes que ya no existen en los repos
 }
 
 aur_install() { # compila paquetes AUR como el usuario final
+  command -v makepkg >/dev/null 2>&1 || { ui_info "Sin makepkg: no hay paquetes AUR que instalar."; return 0; }
   local p
   for p in "$@"; do
     step "AUR: $p"
@@ -177,7 +178,8 @@ if [ "$EXISTING" = 0 ]; then
   fi
   ROOT_UUID="${ROOT_UUID_ARG:-$(findmnt -no UUID /)}"
   KERNEL="Image"
-  [ -f /boot/Image ] || ui_warn "No hay /boot/Image todavía; revisa el kernel."
+  [ -f /boot/Image ] || KERNEL="Image.gz"
+  [ -f "/boot/$KERNEL" ] || ui_warn "No hay kernel en /boot; revisa linux-aarch64."
   mkdir -p /boot/loader/entries
   cat > /boot/loader/loader.conf <<EOF
 default k3n0s.conf
@@ -263,7 +265,8 @@ if has_component browser; then
     if [ -n "$URL" ]; then
       mkdir -p /opt/zen
       curl -fsSL "$URL" -o /tmp/zen.tar.xz && tar -xJf /tmp/zen.tar.xz -C /opt/zen --strip-components=1 \
-        && ln -sf /opt/zen/zen /usr/bin/zen-browser && rm -f /tmp/zen.tar.xz
+        && ln -sf /opt/zen/zen /usr/bin/zen-browser && ln -sf /opt/zen/zen /usr/bin/zen \
+        && rm -f /tmp/zen.tar.xz
       cat > /usr/share/applications/zen-browser.desktop <<EOF
 [Desktop Entry]
 Name=Zen Browser
