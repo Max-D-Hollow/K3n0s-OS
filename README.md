@@ -26,31 +26,42 @@ Desarrollado por **Maxasum D.Hollow**.
 | Agente | OpenCode con instrucciones propias y nombre configurable en el primer arranque |
 | Seguridad | Set BlackArch opcional, instalable desde el asistente de primer arranque |
 
-## Instalación en macOS (Apple Silicon)
+## Instalación
 
-Requisitos: Mac con M1 o superior, macOS 13+, 30 GB libres y conexión a internet.
+### macOS Apple Silicon (v0.0.1)
 
-### Opción 1 · Instalador gráfico
+Requisitos: Mac M1/M2/M3/M4, macOS 13+, 30 GB libres y conexión a internet.
 
-Descarga **[K3n0sOS-0.0.1-arm64.dmg](https://github.com/Max-D-Hollow/K3n0sOS/releases/download/v0.0.1/K3n0sOS-0.0.1-arm64.dmg)**
-desde [Releases](https://github.com/Max-D-Hollow/K3n0sOS), arrastra la app a Aplicaciones y ábrela.
-Eso es todo: no hay que instalar UTM, ni crear la máquina, ni tocar la terminal.
+**DMG (recomendado)** — descarga directa, sin terminal:
 
-> La app todavía no está notarizada por Apple (eso requiere cuenta de desarrollador).
-> Si macOS la bloquea: clic derecho → Abrir, o `xattr -dr com.apple.quarantine /Applications/K3n0sOS.app`.
+1. Descarga **[K3n0sOS-0.0.1-arm64.dmg](https://github.com/Max-D-Hollow/K3n0sOS/releases/latest/download/K3n0sOS-0.0.1-arm64.dmg)** desde [Releases](https://github.com/Max-D-Hollow/K3n0sOS/releases/latest).
+2. Arrastra `K3n0sOS.app` a Aplicaciones y ábrela.
+3. Ya está: la app descarga el motor, descarga el sistema, crea la VM y la arranca sola.
 
-### Opción 2 · Terminal
+> La app aún no está notarizada por Apple. Si macOS la bloquea: clic derecho → Abrir, o `xattr -dr com.apple.quarantine /Applications/K3n0sOS.app`.
+
+**curl (una línea, macOS):**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Max-D-Hollow/K3n0sOS/main/installer/macos/k3n0s-install.sh | bash
 ```
 
-### Opción 3 · Homebrew
+**Homebrew (macOS):**
 
 ```bash
-brew tap max-d-hollow/k3n0s
+brew tap Max-D-Hollow/k3n0s https://github.com/Max-D-Hollow/K3n0sOS
 brew install --cask k3n0s
 ```
+
+### Linux (Arch / otros) — v0.1.0, pendiente
+
+Todavía no hay instalador Linux. Cuando salga será un comando así:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Max-D-Hollow/K3n0sOS/main/installer/linux/k3n0s-install.sh | bash
+```
+
+Por ahora, en Linux la ruta es manual: QEMU/KVM + la imagen `aarch64` del release (ver roadmap).
 
 ### Qué hace al abrirse, paso a paso
 
