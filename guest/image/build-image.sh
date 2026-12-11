@@ -32,6 +32,7 @@ LOOP=""
 cleanup() {
   # Desmontar SIEMPRE antes de borrar: rm -rf sobre /dev montado destruye los
   # nodos de dispositivo del sistema anfitrion.
+  pkill -f 'gpg-agent --homedir /etc/pacman.d/gnupg' 2>/dev/null || true
   for m in dev proc sys; do
     mountpoint -q "$MNT/$m" && umount -R "$MNT/$m" || true
   done
@@ -115,6 +116,9 @@ rm -f /etc/resolv.conf
 printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > /etc/resolv.conf
 CHROOT
 
+# pacman-key deja un gpg-agent vivo que mantiene /dev ocupado
+pkill -f 'gpg-agent --homedir /etc/pacman.d/gnupg' 2>/dev/null || true
+sleep 1
 umount "$MNT/dev" 2>/dev/null || true
 umount "$MNT/proc" 2>/dev/null || true
 umount "$MNT/sys" 2>/dev/null || true

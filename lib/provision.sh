@@ -218,7 +218,8 @@ if [ -f "$KIT/dotfiles.tar.zst" ]; then
   if ! command -v zstd >/dev/null 2>&1; then
     pacman -S --needed --noconfirm zstd >/dev/null 2>&1 || ui_warn "Sin zstd no puedo abrir los dotfiles"
   fi
-  runuser -u "$USER_" -- tar --zstd -xf "$KIT/dotfiles.tar.zst" -C "$HOME_DIR" 2>/dev/null || true
+  # Como root: el kit suele estar en 700 de otro uid y el usuario no lo lee.
+  tar --zstd -xf "$KIT/dotfiles.tar.zst" -C "$HOME_DIR" || ui_warn "No pude extraer los dotfiles"
   # Las configs vienen con el home del origen: reescribir al usuario destino
   if [ "$USER_" != "k3n0s" ]; then
     while IFS= read -r f; do

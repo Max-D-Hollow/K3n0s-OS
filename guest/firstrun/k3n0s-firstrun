@@ -79,9 +79,15 @@ echo "KEYMAP=$KEYMAP" > /etc/vconsole.conf
 ui_step "Agente de OpenCode"
 OC="/home/$USERNAME/.config/opencode"
 if [ -d "$OC" ]; then
+  # Los ficheros del agente llevan su nombre: renombrarlos antes de reescribir
+  # las referencias, o opencode.jsonc apuntaria a un fichero inexistente.
+  for f in "$OC"/instructions/K3N0S*.md; do
+    [ -f "$f" ] && mv "$f" "${f//K3N0S/$AGENT}"
+  done
+  # Solo K3N0S: "K3n0sOS" es el nombre del sistema y no debe cambiar.
   while IFS= read -r f; do
-    sed -i "s/K3N0S/$AGENT/g; s/K3n0s/$AGENT/g" "$f"
-  done < <(grep -rIl -e K3N0S -e K3n0s "$OC" 2>/dev/null || true)
+    sed -i "s/K3N0S/$AGENT/g" "$f"
+  done < <(grep -rIl "K3N0S" "$OC" 2>/dev/null || true)
   chown -R "$USERNAME:$USERNAME" "$OC"
   ui_ok "Agente: $AGENT"
 fi

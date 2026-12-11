@@ -41,11 +41,14 @@ cat "$OUT/parts.txt"
 
 if [ "$PUBLISH" = 1 ]; then
   say "Publicando v$VER"
+  for d in "$ROOT"/dist/K3n0sOS-"$VER"-arm64.dmg; do
+    [ -f "$d" ] && cp "$d" "$OUT/"
+  done
   cd "$OUT"
   gh release create "v$VER" \
     --repo Max-D-Hollow/K3n0sOS \
     --title "K3n0sOS v$VER" \
     --notes-file "$ROOT/docs/RELEASE-v$VER.md" \
-    $BASE.* parts.txt 2>&1 | tail -3
+    $BASE.* parts.txt K3n0sOS-*.dmg 2>&1 | tail -3
   say "Assets subidos"
 fi
