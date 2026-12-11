@@ -35,9 +35,8 @@ brew install --cask k3n0s
 ## Assets
 
 - `K3n0sOS-0.0.1-arm64.dmg` — instalador para macOS Apple Silicon.
-- `k3n0sos-v0.0.1-aarch64.img.zst.NNN` — imagen del sistema por trozos.
+- `k3n0sos-v0.0.1-aarch64.img.gz.NNN` — imagen del sistema por trozos.
 - `parts.txt` — tamaños y SHA-256 de cada trozo.
-- `zstd` — descompresor para macOS (el instalador lo descarga solo).
 
 ## Requisitos
 

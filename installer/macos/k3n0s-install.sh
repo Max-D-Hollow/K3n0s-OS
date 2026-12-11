@@ -10,7 +10,7 @@ set -Eeuo pipefail
 
 VERSION="0.0.1"
 REPO="Max-D-Hollow/K3n0sOS"
-BASE="https://github.com/${REPO}/releases/download/v${VERSION}"
+BASE="${K3N0S_BASE:-https://github.com/${REPO}/releases/download/v${VERSION}}"
 WORK="$HOME/Library/Application Support/K3n0sOS"
 RT="$WORK/runtime"
 UTM="$RT/UTM.app"
@@ -110,13 +110,6 @@ download_with_hash() { # url, destino, sha256
   [ "$(shasum -a 256 "$out" | awk '{print $1}')" = "$sha" ] || { rm -f "$out"; die "Hash incorrecto: $(basename "$out")"; }
 }
 
-fetch_zstd() {
-  local sha; sha=$(awk '$1=="zstd"{print $3}' "$WORK/parts.txt")
-  [ -n "$sha" ] || die "El manifiesto no trae el descompresor."
-  download_with_hash "$BASE/zstd" "$WORK/zstd" "$sha"
-  chmod +x "$WORK/zstd"
-}
-
 fetch_image() {
   local total sha name psha
   total=$(awk '$1=="total"{print $3}' "$WORK/parts.txt")
@@ -130,11 +123,11 @@ fetch_image() {
 
   [ -f "$WORK/image.img" ] && return 0
   step "Uniendo y descomprimiendo"
-  rm -f "$WORK/image.img.zst"
-  cat "$WORK"/parts/* > "$WORK/image.img.zst"
-  [ "$(shasum -a 256 "$WORK/image.img.zst" | awk '{print $1}')" = "$sha" ] || die "La imagen no coincide con el hash."
-  "$WORK/zstd" -d -q -f -o "$WORK/image.img" "$WORK/image.img.zst" || die "No pude descomprimir la imagen."
-  rm -f "$WORK/image.img.zst"
+  rm -f "$WORK/image.img.gz"
+  cat "$WORK"/parts/* > "$WORK/image.img.gz"
+  [ "$(shasum -a 256 "$WORK/image.img.gz" | awk '{print $1}')" = "$sha" ] || die "La imagen no coincide con el hash."
+  gzip -dc "$WORK/image.img.gz" > "$WORK/image.img" || die "No pude descomprimir la imagen."
+  rm -f "$WORK/image.img.gz" "$WORK"/parts/*
   ok "Imagen lista ($(du -h "$WORK/image.img" | cut -f1))"
 }
 
@@ -280,7 +273,6 @@ banner
 preflight
 ensure_runtime
 fetch_manifest
-fetch_zstd
 fetch_image
 create_vm
 start_vm

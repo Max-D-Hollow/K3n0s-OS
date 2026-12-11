@@ -11,18 +11,18 @@ PUBLISH=0
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 OUT="$ROOT/dist/release-v$VER"
-BASE="k3n0sos-v$VER-aarch64.img.zst"
-ZSTD=${ZSTD:-/opt/local/bin/zstd}
-[ -x "$ZSTD" ] || ZSTD=$(command -v zstd || true)
-[ -n "$ZSTD" ] || { echo "Necesito zstd" >&2; exit 1; }
+BASE="k3n0sos-v$VER-aarch64.img.gz"
 
 say() { printf '\033[1;36m== %s\033[0m\n' "$*"; }
 
 [ -f "$IMG" ] || { echo "No existe $IMG" >&2; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT"
 
-say "Comprimiendo ($(du -h "$IMG" | cut -f1))"
-"$ZSTD" -19 --long=27 -T0 -q -f -o "$OUT/$BASE" "$IMG"
+case "$IMG" in
+  *.gz) say "Ya viene comprimida: $(du -h "$IMG" | cut -f1)"; cp "$IMG" "$OUT/$BASE" ;;
+  *)    say "Comprimiendo ($(du -h "$IMG" | cut -f1))"
+        gzip -9 -c "$IMG" > "$OUT/$BASE" ;;
+esac
 TOTAL_SHA=$(shasum -a 256 "$OUT/$BASE" | awk '{print $1}')
 TOTAL_BYTES=$(stat -f%z "$OUT/$BASE")
 
@@ -37,10 +37,6 @@ rm -f "$OUT/$BASE"
   done
 } > "$OUT/parts.txt"
 
-cp "$ZSTD" "$OUT/zstd"
-chmod +x "$OUT/zstd"
-printf 'zstd zstd %s\n' "$(shasum -a 256 "$OUT/zstd" | awk '{print $1}')" >> "$OUT/parts.txt"
-
 cat "$OUT/parts.txt"
 
 if [ "$PUBLISH" = 1 ]; then
@@ -50,6 +46,6 @@ if [ "$PUBLISH" = 1 ]; then
     --repo Max-D-Hollow/K3n0sOS \
     --title "K3n0sOS v$VER" \
     --notes-file "$ROOT/docs/RELEASE-v$VER.md" \
-    $BASE.* parts.txt zstd 2>&1 | tail -3
+    $BASE.* parts.txt 2>&1 | tail -3
   say "Assets subidos"
 fi

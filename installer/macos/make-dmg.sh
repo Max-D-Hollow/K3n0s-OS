@@ -36,6 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>CFBundleVersion</key><string>${VERSION}</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>NSAppleEventsUsageDescription</key><string>K3n0sOS registra la máquina virtual en su motor para poder arrancarla.</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 </dict>
 </plist>
@@ -68,8 +69,8 @@ K3n0sOS · Maxasum D.Hollow
 2. Ábrela. No hay nada más que hacer: se descarga su propio motor de
    máquina virtual, el sistema y te deja el escritorio arrancando.
 
-La primera vez macOS puede pedir permiso de red para la máquina virtual:
-acepta. No pide contraseña de administrador.
+La primera vez macOS pide permiso para controlar el motor de la máquina
+virtual (acepta). No pide contraseña de administrador.
 
 Si macOS dice que la app no se puede abrir (aún no está notarizada):
 
