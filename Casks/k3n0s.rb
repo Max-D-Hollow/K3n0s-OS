@@ -1,6 +1,6 @@
 cask "k3n0s" do
   version "0.0.1"
-  sha256 "SHA256_DEL_DMG"
+  sha256 "02daf2e224ed0fcbaa237363b2c9378cdd39acba958f1d82457f7fba2e17d2a1"
 
   url "https://github.com/Max-D-Hollow/K3n0sOS/releases/download/v#{version}/K3n0sOS-#{version}-arm64.dmg",
       verified: "github.com/Max-D-Hollow/K3n0sOS/"
