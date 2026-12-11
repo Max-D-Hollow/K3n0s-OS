@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Primer arranque de K3n0sOS: identidad del usuario y del agente.
+# Lo lanza k3n0s-firstrun.service en tty1, una sola vez.
+set -Eeuo pipefail
+
+BASE=/opt/k3n0s
+# shellcheck source=lib/ui.sh
+source "$BASE/lib/ui.sh"
+
+OLD_USER=k3n0s
+STATE=/var/lib/k3n0s
+[ -f "$STATE/firstrun-done" ] && exit 0
+mkdir -p "$STATE"
+
+ui_banner
+ui_say "Bienvenido. Unas preguntas y tu sistema queda listo."
+ui_say "${DIM}Puedes volver a lanzarlo con: sudo k3n0s-firstrun${R}"
+ui_hr
+
+ui_ask "Nombre de usuario" "k3n0s"; USERNAME=$REPLY
+[[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]] || ui_die "Usuario no válido: $USERNAME"
+
+while :; do
+  ui_secret "Contraseña"
+  p1=$REPLY
+  ui_secret "Repite la contraseña"
+  p2=$REPLY
+  [ -n "$p1" ] && [ "$p1" = "$p2" ] && break
+  ui_err "No coinciden o está vacía."
+done
+PASSWORD=$p1
+
+ui_ask "Nombre del equipo" "k3n0s"; HOSTNAME_=$REPLY
+ui_ask "Zona horaria" "Europe/Madrid"; TZ_=$REPLY
+ui_ask "Teclado" "es"; KEYMAP=$REPLY
+ui_ask "Nombre de tu agente de OpenCode" "K3N0S"; AGENT=$REPLY
+[[ "$AGENT" =~ ^[A-Za-z0-9._-]+$ ]] || ui_die "Nombre de agente no válido."
+
+ui_checklist "Componentes opcionales:" "Set de seguridad BlackArch (nmap, sqlmap, hashcat, burpsuite...)"
+SECURITY=${CHECKED[0]}
+
+printf '%s' "$CLR"
+ui_say "${B}Resumen${R}"; ui_hr
+ui_say "  Usuario : $USERNAME"
+ui_say "  Equipo  : $HOSTNAME_"
+ui_say "  Zona    : $TZ_ · teclado $KEYMAP"
+ui_say "  Agente  : $AGENT"
+ui_say "  Seguridad: $([ "$SECURITY" = 1 ] && echo sí || echo no)"
+ui_hr
+ui_confirm "¿Aplicar?" y || exit 0
+
+#################################################################### usuario
+ui_step "Usuario"
+if [ "$USERNAME" != "$OLD_USER" ]; then
+  usermod -l "$USERNAME" "$OLD_USER"
+  groupmod -n "$USERNAME" "$OLD_USER" 2>/dev/null || true
+  usermod -d "/home/$USERNAME" -m "$USERNAME"
+  while IFS= read -r f; do
+    sed -i "s#/home/$OLD_USER#/home/$USERNAME#g" "$f"
+  done < <(grep -rIl "/home/$OLD_USER" "/home/$USERNAME" 2>/dev/null || true)
+fi
+printf '%s:%s\n' "$USERNAME" "$PASSWORD" | chpasswd
+usermod -aG wheel,video,audio,input,render "$USERNAME"
+chown -R "$USERNAME:$USERNAME" "/home/$USERNAME"
+
+#################################################################### sistema
+ui_step "Sistema"
+echo "$HOSTNAME_" > /etc/hostname
+printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s\n' "$HOSTNAME_" > /etc/hosts
+ln -sf "/usr/share/zoneinfo/$TZ_" /etc/localtime
+hwclock --systohc 2>/dev/null || true
+sed -i "s/^#\?en_US.UTF-8/en_US.UTF-8/" /etc/locale.gen
+locale-gen >/dev/null 2>&1 || true
+echo "LANG=en_US.UTF-8" > /etc/locale.conf
+echo "KEYMAP=$KEYMAP" > /etc/vconsole.conf
+
+#################################################################### agente
+ui_step "Agente de OpenCode"
+OC="/home/$USERNAME/.config/opencode"
+if [ -d "$OC" ]; then
+  while IFS= read -r f; do
+    sed -i "s/K3N0S/$AGENT/g; s/K3n0s/$AGENT/g" "$f"
+  done < <(grep -rIl -e K3N0S -e K3n0s "$OC" 2>/dev/null || true)
+  chown -R "$USERNAME:$USERNAME" "$OC"
+  ui_ok "Agente: $AGENT"
+fi
+
+#################################################################### seguridad
+if [ "$SECURITY" = 1 ]; then
+  ui_step "Set de seguridad (BlackArch)"
+  bash "$BASE/lib/provision.sh" --kit "$BASE/kit" --existing \
+    --user "$USERNAME" --components security 2>&1 | tee -a /var/log/k3n0s-firstrun.log | tail -3
+fi
+
+#################################################################### arranque
+ui_step "Arranque automático"
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<EOF
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $USERNAME --noclear %I \$TERM
+EOF
+systemctl daemon-reload
+systemctl set-default multi-user.target
+
+touch "$STATE/firstrun-done"
+ui_ok "Todo listo."
+ui_say "El equipo se reinicia y entra directo a tu escritorio."
+sleep 3
+systemctl reboot

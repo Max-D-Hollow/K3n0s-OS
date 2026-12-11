@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 KIT=""; USER_=""; HOST_="k3n0s"; TZ_="Europe/Madrid"; KEYMAP_="es"
-COMPONENTS=""; EXISTING=0
+COMPONENTS=""; EXISTING=0; ROOT_UUID_ARG=""
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/ui.sh
 source "$SELF_DIR/ui.sh"
@@ -17,6 +17,7 @@ while [ $# -gt 0 ]; do
     --tz) TZ_=$2; shift 2 ;;
     --keymap) KEYMAP_=$2; shift 2 ;;
     --components) COMPONENTS=$2; shift 2 ;;
+    --root-uuid) ROOT_UUID_ARG=$2; shift 2 ;;
     --existing) EXISTING=1; shift ;;
     *) shift ;;
   esac
@@ -165,8 +166,16 @@ fi
 #################################################################### bootloader
 if [ "$EXISTING" = 0 ]; then
   step "Instalando systemd-boot"
-  bootctl --esp-path=/boot install >/dev/null 2>&1 || true
-  ROOT_UUID=$(findmnt -no UUID /)
+  if [ -d /sys/firmware/efi ]; then
+    bootctl --esp-path=/boot install >/dev/null 2>&1 || true
+  else
+    # En chroot no hay efivars: instalar solo los ficheros del cargador
+    bootctl --esp-path=/boot --no-variables install >/dev/null 2>&1 || true
+    mkdir -p /boot/EFI/BOOT
+    [ -f /boot/EFI/systemd/systemd-bootaa64.efi ] && \
+      cp -f /boot/EFI/systemd/systemd-bootaa64.efi /boot/EFI/BOOT/BOOTAA64.EFI
+  fi
+  ROOT_UUID="${ROOT_UUID_ARG:-$(findmnt -no UUID /)}"
   KERNEL="Image"
   [ -f /boot/Image ] || ui_warn "No hay /boot/Image todavía; revisa el kernel."
   mkdir -p /boot/loader/entries
