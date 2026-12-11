@@ -36,9 +36,10 @@ Requisitos: Mac M1/M2/M3/M4, macOS 13+, 30 GB libres y conexión a internet.
 
 1. Descarga **[K3n0sOS-0.0.1-arm64.dmg](https://github.com/Max-D-Hollow/K3n0sOS/releases/latest/download/K3n0sOS-0.0.1-arm64.dmg)** desde [Releases](https://github.com/Max-D-Hollow/K3n0sOS/releases/latest).
 2. Arrastra `K3n0sOS.app` a Aplicaciones y ábrela.
-3. Ya está: la app descarga el motor, descarga el sistema, crea la VM y la arranca sola.
+3. Ya está. No instalas UTM, no configuras ninguna máquina, no abres Terminal: la app lo monta todo sola y te arranca el escritorio.
 
 > La app aún no está notarizada por Apple. Si macOS la bloquea: clic derecho → Abrir, o `xattr -dr com.apple.quarantine /Applications/K3n0sOS.app`.
+> La primera vez macOS puede pedir permiso para controlar el motor interno (un aviso del sistema); lo aceptas y no vuelve a salir.
 
 **curl (una línea, macOS):**
 
@@ -66,13 +67,12 @@ Por ahora, en Linux la ruta es manual: QEMU/KVM + la imagen `aarch64` del releas
 ### Qué hace al abrirse, paso a paso
 
 1. Comprueba Apple Silicon, versión de macOS y espacio libre.
-2. Descarga su propio motor de máquina virtual (UTM) y lo guarda en
+2. Descarga internamente el motor que necesita y lo guarda en
    `~/Library/Application Support/K3n0sOS`. **Sin permisos de administrador** y sin
-   aparecer en Launchpad: es parte de K3n0sOS, no un programa aparte.
+   aparecer en Launchpad: no tienes que instalar UTM ni nada aparte.
 3. Descarga el sistema por trozos y verifica el SHA-256 de cada uno.
-4. Crea la máquina (4 CPU, 8 GB de RAM, red compartida, gráficos virtio) y la
-   registra en el motor.
-5. La arranca. La primera vez, dentro de la máquina, te pregunta tu nombre,
+4. Crea la máquina (4 CPU, 8 GB de RAM, red compartida, gráficos virtio) y la arranca.
+5. La primera vez, dentro de la máquina, te pregunta tu nombre,
    contraseña, idioma y el nombre de tu agente.
 
 ## Primer arranque
