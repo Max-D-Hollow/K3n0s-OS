@@ -3,7 +3,7 @@
 **Arch Linux con Hyprland, listo para usar, dentro de tu Mac.**
 Un clic: se descarga lo que necesita, crea la máquina y arranca en tu nuevo escritorio.
 
-![K3n0sOS — Ghostty con fastfetch sobre Waybar](docs/assets/preview-desktop.jpg)
+![K3n0sOS — Ghostty con fastfetch sobre Waybar](docs/assets/preview-desktop.png)
 
 ![K3n0sOS — escritorio limpio con el fondo Hollow Sound](docs/assets/preview-system.jpg)
 
