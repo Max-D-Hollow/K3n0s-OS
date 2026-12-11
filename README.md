@@ -19,7 +19,7 @@ Desarrollado por **Maxasum D.Hollow**.
 | Capa | Qué hay |
 | --- | --- |
 | Escritorio | Hyprland, Waybar, rofi, mako, hyprlock, hypridle, hyprpaper, nwg-dock |
-| Terminal | **kitty** por defecto con la configuración incluida, Ghostty 1.4, zsh + powerlevel10k + plugins |
+| Terminal | **kitty** por defecto con la configuración incluida, zsh + powerlevel10k + plugins |
 | Navegador | Zen Browser (aarch64) |
 | Herramientas | yazi, neovim, btop, fastfetch, lsd, bat, ripgrep, fzf, starship, lazygit |
 | Tema | matugen, wallpapers, iconos Papirus, fuentes Nerd |
