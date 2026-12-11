@@ -108,8 +108,11 @@ passwd -l root >/dev/null 2>&1 || true
 rm -f /etc/machine-id /var/lib/dbus/machine-id
 rm -f /etc/ssh/ssh_host_*
 rm -rf /var/cache/pacman/pkg/* /var/log/* /root/.bash_history /root/.zsh_history
+# Un resolv.conf real: NetworkManager lo reescribe, y sin resolved no queda
+# un enlace roto que deje la maquina sin DNS en el primer arranque.
+gpgconf --kill all 2>/dev/null || true
 rm -f /etc/resolv.conf
-ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > /etc/resolv.conf
 CHROOT
 
 umount "$MNT/dev" 2>/dev/null || true

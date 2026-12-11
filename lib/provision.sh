@@ -108,15 +108,15 @@ fi
 #################################################################### usuario
 if ! id "$USER_" >/dev/null 2>&1; then
   step "Creando usuario $USER_"
-  useradd -m -G wheel,video,audio,input,render -s /bin/zsh "$USER_"
+  useradd -m -G wheel,video,audio,input,render "$USER_"
 fi
 if [ -n "$K3N_PASSWORD" ]; then
   printf '%s:%s\n' "$USER_" "$K3N_PASSWORD" | chpasswd
   printf 'root:%s\n' "$K3N_PASSWORD" | chpasswd
 fi
+mkdir -p /etc/sudoers.d
 echo "%wheel ALL=(ALL:ALL) ALL" > /etc/sudoers.d/10-wheel
 chmod 440 /etc/sudoers.d/10-wheel
-mkdir -p /etc/sudoers.d
 echo "$USER_ ALL=(ALL) NOPASSWD: ALL" > "$TMP_SUDO"
 chmod 440 "$TMP_SUDO"
 
@@ -139,6 +139,8 @@ if has_component terminal; then
   fi
 fi
 if has_component desktop; then install_pkgs desktop $(pkg_list desktop); fi
+# El shell del usuario se fija despues de instalar zsh: useradd no lo exige.
+[ -x /bin/zsh ] && chsh -s /bin/zsh "$USER_" 2>/dev/null || true
 
 #################################################################### seguridad
 if has_component security; then
