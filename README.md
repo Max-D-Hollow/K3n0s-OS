@@ -1,4 +1,4 @@
-# K3n0sOS
+# K3n0s OS
 
 **Arch Linux con Hyprland, listo para usar, dentro de tu Mac.**
 Un clic: se descarga lo que necesita, crea la máquina y arranca en tu nuevo escritorio.
